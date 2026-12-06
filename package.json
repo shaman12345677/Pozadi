@@ -1,6 +1,6 @@
 {
   "name": "pozadi-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Aplikace pro odstranění pozadí z obrázků",
   "main": "main.js",
   "repository": {
@@ -10,12 +10,26 @@
   "author": "Tomáš Samek",
   "license": "Proprietary",
   "copyright": "Copyright (c) 2025 Tomáš Samek. Všechna práva vyhrazena.",
+  "scripts": {
+    "dist:mac": "electron-builder --mac --arm64 -p never"
+  },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@electron/notarize": "^2.5.0",
+    "dotenv": "^16.4.7",
+    "electron": "26.6.10",
+    "electron-builder": "^24.13.3"
   },
   "build": {
     "appId": "cz.samekt.pozadi",
     "productName": "Odstranění Pozadí",
+    "afterSign": "notarize.cjs",
+    "directories": {
+      "output": "/tmp/Pozadi-dist",
+      "buildResources": "build"
+    },
     "publish": [
       {
         "provider": "github",
@@ -26,11 +40,15 @@
     ],
     "mac": {
       "category": "public.app-category.graphics-design",
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "artifactName": "Pozadi-${version}-mac.${ext}"
+      "icon": "build/icon.icns",
+      "target": ["dmg", "zip"],
+      "artifactName": "Pozadi-${version}-mac.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": "F9C9720F7D55FE9E462E7BA31C988CC7F4AA72E1",
+      "notarize": false
     },
     "files": [
       "main.js",

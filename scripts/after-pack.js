@@ -8,6 +8,11 @@ const path = require('path');
  */
 exports.default = async function(context) {
   console.log('Spouštím after-pack script...');
+  try {
+    execSync(`xattr -cr "${context.appOutDir}"`, { stdio: 'ignore' });
+  } catch {
+    // xattr na čistém výstupu nemusí co mazat
+  }
   
   // Zjistíme cílový adresář, kde je zabalená aplikace
   const appOutDir = context.appOutDir;
