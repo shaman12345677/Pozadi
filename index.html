@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Odstranění pozadí</title>
+    <!--
+    Copyright (c) 2025 Tomáš Samek
+    Všechna práva vyhrazena.
+    
+    Tento software je chráněn autorským právem a je poskytován pod licencí.
+    Jakékoliv kopírování, modifikace, distribuce nebo použití bez předchozího
+    písemného souhlasu je zakázáno.
+    -->
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f7;
+            color: #333;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+        
+        .image-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        
+        .image-box {
+            flex: 1;
+            margin: 0 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 10px;
+            background-color: #fafafa;
+            position: relative;
+        }
+        
+        .image-box h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+        
+        .image-display {
+            width: 100%;
+            height: 350px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background-color: #f0f0f0;
+            border-radius: 4px;
+        }
+        
+        .image-display img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        
+        .drop-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+            color: #666;
+            font-size: 1.2em;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .drop-area:hover, .drop-area.drag-over {
+            border-color: #4a90e2;
+            background-color: rgba(74, 144, 226, 0.1);
+        }
+        
+        .drop-area p {
+            margin: 5px 0;
+        }
+        
+        .button-container {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        button {
+            background-color: #0070c9;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #005ba9;
+        }
+        
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        #status {
+            text-align: center;
+            margin-top: 15px;
+            font-style: italic;
+            color: #666;
+        }
+
+        .loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            flex-direction: column;
+            display: none;
+        }
+        
+        .spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #0070c9;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .settings-panel {
+            margin-top: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 15px;
+            background-color: #fafafa;
+        }
+
+        .settings-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .settings-title h3 {
+            margin: 0;
+        }
+
+        .settings-content {
+            display: none;
+            padding-top: 10px;
+        }
+
+        .settings-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .form-group select,
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 10px;
+        }
+
+        /* Progress bar styly */
+        .progress-container {
+            width: 100%;
+            height: 20px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background-color: #4CAF50;
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 5px;
+            font-size: 12px;
+            color: #666;
+        }
+
+        /* Přidání stylů pro patičku */
+        .footer {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+            text-align: center;
+        }
+        
+        .copyright {
+            color: #666;
+            font-size: 0.9em;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Odstranění pozadí z obrázku</h1>
+        
+        <div class="image-container">
+            <div class="image-box">
+                <h3>Původní obrázek</h3>
+                <div class="image-display">
+                    <div id="original-drop-area" class="drop-area">
+                        <p>Přetáhněte obrázek sem</p>
+                        <p>nebo</p>
+                        <p>klikněte pro výběr souboru</p>
+                    </div>
+                    <img id="original-image" style="display: none;">
+                </div>
+                <div class="loading" id="loading-original">
+                    <div class="spinner"></div>
+                    <p>Načítání obrázku...</p>
+                </div>
+            </div>
+            
+            <div class="image-box">
+                <h3>Obrázek bez pozadí</h3>
+                <div class="image-display">
+                    <div id="processed-message" style="text-align: center; color: #666;">
+                        Nejprve načtěte a zpracujte obrázek
+                    </div>
+                    <img id="processed-image" style="display: none;">
+                </div>
+                <div class="loading" id="loading-processed">
+                    <div class="spinner"></div>
+                    <p>Zpracování obrázku...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-panel">
+            <div class="settings-title" id="settings-toggle">
+                <h3>Nastavení odstranění pozadí</h3>
+                <span>▼</span>
+            </div>
+            <div class="settings-content" id="settings-content">
+                <div class="form-group">
+                    <label for="model-select">Model:</label>
+                    <select id="model-select">
+                        <option value="u2net">u2net (výchozí, vhodný pro obecné použití)</option>
+                        <option value="u2netp">u2netp (rychlejší, méně přesný)</option>
+                        <option value="u2net_human_seg">u2net_human_seg (specializovaný na lidské portréty)</option>
+                        <option value="silueta">silueta (pro siluety)</option>
+                        <option value="isnet-general-use">isnet-general-use (vysoká kvalita)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="alpha-matting-checkbox">
+                    <label for="alpha-matting-checkbox">Použít Alpha Matting (lepší hrany)</label>
+                </div>
+                
+                <div id="alpha-matting-options" style="display: none; margin-left: 25px;">
+                    <div class="form-group">
+                        <label for="alpha-matting-foreground-threshold">Práh popředí:</label>
+                        <input type="number" id="alpha-matting-foreground-threshold" min="0" max="255" value="240" step="1">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="alpha-matting-background-threshold">Práh pozadí:</label>
+                        <input type="number" id="alpha-matting-background-threshold" min="0" max="255" value="10" step="1">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="alpha-matting-erode-size">Velikost eroze:</label>
+                        <input type="number" id="alpha-matting-erode-size" min="0" max="30" value="10" step="1">
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="button-container">
+            <button id="load-button">Načíst obrázek</button>
+            <button id="process-button" disabled>Zpracovat obrázek</button>
+            <button id="save-button" disabled>Uložit výsledek</button>
+        </div>
+        
+        <div id="status"></div>
+        
+        <div class="progress-container" id="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+            <div class="progress-text" id="progress-text"></div>
+        </div>
+        
+        <div class="footer">
+            <p class="copyright">© 2025 Tomáš Samek. Všechna práva vyhrazena.</p>
+        </div>
+    </div>
+
+    <script>
+        // DOM elementy
+        const originalDropArea = document.getElementById('original-drop-area');
+        const originalImage = document.getElementById('original-image');
+        const processedImage = document.getElementById('processed-image');
+        const processedMessage = document.getElementById('processed-message');
+        const loadButton = document.getElementById('load-button');
+        const processButton = document.getElementById('process-button');
+        const saveButton = document.getElementById('save-button');
+        const statusElement = document.getElementById('status');
+        const loadingOriginal = document.getElementById('loading-original');
+        const loadingProcessed = document.getElementById('loading-processed');
+        
+        // Progress elementy
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        
+        // Nastavení
+        const modelSelect = document.getElementById('model-select');
+        const alphaCheckbox = document.getElementById('alpha-matting-checkbox');
+        const alphaOptions = document.getElementById('alpha-matting-options');
+        const fgThreshold = document.getElementById('alpha-matting-foreground-threshold');
+        const bgThreshold = document.getElementById('alpha-matting-background-threshold');
+        const erodeSize = document.getElementById('alpha-matting-erode-size');
+        const settingsToggle = document.getElementById('settings-toggle');
+        const settingsContent = document.getElementById('settings-content');
+        
+        // Stav aplikace
+        let currentFile = null;
+        let processedData = null;
+        
+        // Event listeners pro nastavení
+        settingsToggle.addEventListener('click', () => {
+            settingsContent.classList.toggle('active');
+            settingsToggle.querySelector('span').textContent = 
+                settingsContent.classList.contains('active') ? '▲' : '▼';
+        });
+        
+        alphaCheckbox.addEventListener('change', () => {
+            alphaOptions.style.display = alphaCheckbox.checked ? 'block' : 'none';
+        });
+        
+        // Drag & Drop události
+        originalDropArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            originalDropArea.classList.add('drag-over');
+        });
+        
+        originalDropArea.addEventListener('dragleave', () => {
+            originalDropArea.classList.remove('drag-over');
+        });
+        
+        originalDropArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            originalDropArea.classList.remove('drag-over');
+            
+            if (e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                handleImageFile(file);
+            }
+        });
+        
+        originalDropArea.addEventListener('click', () => {
+            loadImage();
+        });
+        
+        // Obsluha tlačítek
+        loadButton.addEventListener('click', loadImage);
+        
+        processButton.addEventListener('click', async () => {
+            if (!currentFile) {
+                updateStatus('Nejprve vyberte obrázek k zpracování.', 'error');
+                return;
+            }
+            
+            processImage();
+        });
+        
+        saveButton.addEventListener('click', async () => {
+            if (!processedData) {
+                updateStatus('Nejprve zpracujte obrázek.', 'error');
+                return;
+            }
+            
+            saveImage();
+        });
+        
+        // Poslech na události stavu a průběhu
+        window.electronAPI.onUpdateStatus((status) => {
+            updateStatus(status.message, status.type);
+        });
+        
+        window.electronAPI.onUpdateProgress((progress) => {
+            updateProgress(progress);
+        });
+        
+        // Funkce pro načtení obrázku
+        async function loadImage() {
+            try {
+                showLoading(loadingOriginal, true);
+                updateStatus('Otevírání dialogu pro výběr obrázku...');
+                
+                const result = await window.electronAPI.openFileDialog();
+                
+                if (!result.success) {
+                    if (result.message) {
+                        updateStatus(result.message);
+                    } else if (result.error) {
+                        updateStatus('Chyba: ' + result.error, 'error');
+                    }
+                    showLoading(loadingOriginal, false);
+                    return;
+                }
+                
+                currentFile = result.filePath;
+                displayOriginalImage(currentFile);
+                
+            } catch (error) {
+                updateStatus('Chyba při načítání obrázku: ' + error.message, 'error');
+                showLoading(loadingOriginal, false);
+            }
+        }
+        
+        // Zobrazení původního obrázku
+        function displayOriginalImage(filePath) {
+            showLoading(loadingOriginal, true);
+            
+            // Vytvoření URL pro zobrazení lokálního obrázku
+            originalImage.onload = () => {
+                originalDropArea.style.display = 'none';
+                originalImage.style.display = 'block';
+                processButton.disabled = false;
+                updateStatus('Obrázek načten. Klikněte na "Zpracovat obrázek" pro odstranění pozadí.');
+                showLoading(loadingOriginal, false);
+            };
+            
+            originalImage.onerror = () => {
+                updateStatus('Nepodařilo se načíst obrázek. Zkontrolujte, zda je soubor platný obrázek.', 'error');
+                showLoading(loadingOriginal, false);
+            };
+            
+            // Nastavení zdroje obrázku s časovým razítkem pro vyhnutí se cache
+            originalImage.src = `file://${filePath}?t=${Date.now()}`;
+        }
+        
+        // Zpracování obrázku - odstranění pozadí
+        async function processImage() {
+            if (!currentFile) return;
+            
+            try {
+                showLoading(loadingProcessed, true);
+                updateStatus('Odstraňování pozadí...');
+                
+                // Resetujeme a zobrazíme progress
+                updateProgress(0);
+                progressContainer.style.display = 'block';
+                
+                // Získání parametrů z nastavení
+                const params = {
+                    model_name: modelSelect.value
+                };
+                
+                // Pokud je zaškrtnuto alpha matting, přidáme další parametry
+                if (alphaCheckbox.checked) {
+                    params.alpha_matting = true;
+                    params.alpha_matting_foreground_threshold = parseInt(fgThreshold.value) || 240;
+                    params.alpha_matting_background_threshold = parseInt(bgThreshold.value) || 10;
+                    params.alpha_matting_erode_size = parseInt(erodeSize.value) || 10;
+                }
+                
+                console.log("Odesílám soubor:", currentFile, "s parametry:", params);
+                
+                const result = await window.electronAPI.processImage(currentFile, params);
+                
+                if (!result.success) {
+                    throw new Error(result.error || 'Neznámá chyba při zpracování obrázku.');
+                }
+                
+                processedData = result.data;
+                displayProcessedImage(result.data);
+                
+            } catch (error) {
+                console.error('Chyba při zpracování:', error);
+                updateStatus('Chyba při zpracování obrázku: ' + error.message, 'error');
+                showLoading(loadingProcessed, false);
+                // Skryjeme progress při chybě
+                progressContainer.style.display = 'none';
+            }
+        }
+        
+        // Zobrazení zpracovaného obrázku
+        function displayProcessedImage(base64Data) {
+            showLoading(loadingProcessed, true);
+            
+            processedImage.onload = () => {
+                processedMessage.style.display = 'none';
+                processedImage.style.display = 'block';
+                saveButton.disabled = false;
+                updateStatus('Pozadí bylo úspěšně odstraněno.');
+                showLoading(loadingProcessed, false);
+            };
+            
+            processedImage.onerror = (e) => {
+                console.error('Chyba při načítání zpracovaného obrázku:', e);
+                updateStatus('Nepodařilo se zobrazit zpracovaný obrázek.', 'error');
+                showLoading(loadingProcessed, false);
+            };
+            
+            // Kontrola, zda začíná data URL schématem
+            if (base64Data.startsWith('data:image')) {
+                processedImage.src = base64Data;
+            } else {
+                processedImage.src = `data:image/png;base64,${base64Data}`;
+            }
+        }
+        
+        // Uložení zpracovaného obrázku
+        async function saveImage() {
+            if (!processedData) return;
+            
+            try {
+                updateStatus('Otevírání dialogu pro uložení obrázku...');
+                
+                const result = await window.electronAPI.saveFileDialog(processedData);
+                
+                if (!result.success) {
+                    if (result.message) {
+                        updateStatus(result.message);
+                    } else if (result.error) {
+                        updateStatus('Chyba: ' + result.error, 'error');
+                    }
+                    return;
+                }
+                
+                updateStatus(`Obrázek byl úspěšně uložen: ${result.filePath}`);
+                
+            } catch (error) {
+                updateStatus('Chyba při ukládání obrázku: ' + error.message, 'error');
+            }
+        }
+        
+        // Pomocná funkce pro zpracování souboru z Drag & Drop
+        function handleImageFile(file) {
+            if (!file.type.startsWith('image/')) {
+                updateStatus('Prosím vyberte platný obrázek (JPG, PNG).', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Převedení na cestu k souboru místo dat URL
+                currentFile = file.path;
+                displayOriginalImage(currentFile);
+            };
+            reader.onerror = function() {
+                updateStatus('Chyba při čtení souboru.', 'error');
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // Zobrazení a aktualizace ukazatele průběhu
+        function updateProgress(percent) {
+            // Ujistíme se, že procenta jsou v rozmezí 0-100
+            percent = Math.max(0, Math.min(100, percent));
+            
+            // Zobrazit progress container, pokud je skrytý
+            if (progressContainer.style.display !== 'block') {
+                progressContainer.style.display = 'block';
+            }
+            
+            // Aktualizovat šířku progress baru
+            progressBar.style.width = `${percent}%`;
+            
+            // Aktualizovat text s procenty
+            progressText.textContent = `${percent}% dokončeno`;
+            
+            // Pokud je proces dokončen, skryjeme progress bar po krátké pauze
+            if (percent >= 100) {
+                setTimeout(() => {
+                    progressContainer.style.display = 'none';
+                    progressText.textContent = '';
+                }, 1500);
+            }
+        }
+        
+        // Aktualizace stavové zprávy
+        function updateStatus(message, type = 'info') {
+            // Pokud je zpráva objekt, extrahujeme informace
+            if (typeof message === 'object' && message !== null) {
+                type = message.type || type;
+                message = message.message || 'Neznámá zpráva';
+            }
+            
+            statusElement.textContent = message;
+            statusElement.style.color = type === 'error' ? '#c91e1e' : '#666';
+        }
+        
+        // Zobrazení/skrytí indikátoru načítání
+        function showLoading(element, show) {
+            element.style.display = show ? 'flex' : 'none';
+        }
+        
+        // Otevřít nastavení na začátku
+        setTimeout(() => {
+            settingsContent.classList.add('active');
+            settingsToggle.querySelector('span').textContent = '▲';
+        }, 500);
+    </script>
+</body>
+</html> 

@@ -1,0 +1,55 @@
+{
+  "name": "pozadi-app",
+  "version": "1.0.0",
+  "description": "Aplikace pro odstranění pozadí z obrázků",
+  "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shaman12345677/Pozadi.git"
+  },
+  "author": "Tomáš Samek",
+  "license": "Proprietary",
+  "copyright": "Copyright (c) 2025 Tomáš Samek. Všechna práva vyhrazena.",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "cz.samekt.pozadi",
+    "productName": "Odstranění Pozadí",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "shaman12345677",
+        "repo": "Pozadi",
+        "releaseType": "release"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "Pozadi-${version}-mac.${ext}"
+    },
+    "files": [
+      "main.js",
+      "updater.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "package.json"
+    ],
+    "afterPack": "scripts/after-pack.js",
+    "extraResources": [
+      {
+        "from": "remove_bg.py",
+        "to": "remove_bg.py"
+      },
+      {
+        "from": "requirements.txt",
+        "to": "requirements.txt"
+      }
+    ]
+  }
+}
