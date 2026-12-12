@@ -1,5 +1,5 @@
 // Tento skript se spustí po zabalení aplikace, ale před vytvořením instalačního balíčku
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -9,7 +9,8 @@ const path = require('path');
 exports.default = async function(context) {
   console.log('Spouštím after-pack script...');
   try {
-    execSync(`xattr -cr "${context.appOutDir}"`, { stdio: 'ignore' });
+    // Bez shellu — žádná interpolace do sh -c
+    execFileSync('xattr', ['-cr', context.appOutDir], { stdio: 'ignore' });
   } catch {
     // xattr na čistém výstupu nemusí co mazat
   }
@@ -49,9 +50,5 @@ exports.default = async function(context) {
   }
   
   console.log('Všechny potřebné soubory byly nalezeny.');
-  
-  // Zde můžeme přidat instrukce pro automatickou instalaci Python závislostí,
-  // ale lepší je to řešit pomocí instalačního programu nebo první spuštění aplikace
-  
   console.log('After-pack skript dokončen.');
-}; 
+};

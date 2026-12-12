@@ -113,7 +113,14 @@ def remove_background(input_path, output_path, params=None):
     
     progress = ProgressReporter(total_steps=100)
     try:
-        # Výchozí hodnoty parametrů
+        # Výchozí hodnoty parametrů + whitelist modelů (žádné libovolné stahování)
+        ALLOWED_MODELS = {
+            "u2net",
+            "u2netp",
+            "u2net_human_seg",
+            "silueta",
+            "isnet-general-use",
+        }
         model_name = "u2net"
         alpha_matting = False
         alpha_matting_foreground_threshold = 240
@@ -122,11 +129,30 @@ def remove_background(input_path, output_path, params=None):
         
         # Načíst parametry, pokud byly poskytnuty
         if params:
-            model_name = params.get("model_name", model_name)
-            alpha_matting = params.get("alpha_matting", alpha_matting)
-            alpha_matting_foreground_threshold = params.get("alpha_matting_foreground_threshold", alpha_matting_foreground_threshold)
-            alpha_matting_background_threshold = params.get("alpha_matting_background_threshold", alpha_matting_background_threshold)
-            alpha_matting_erode_size = params.get("alpha_matting_erode_size", alpha_matting_erode_size)
+            requested = params.get("model_name", model_name)
+            if requested not in ALLOWED_MODELS:
+                raise ValueError(f"Nepovolený model: {requested}")
+            model_name = requested
+            alpha_matting = bool(params.get("alpha_matting", alpha_matting))
+            def _clamp_byte(value, default):
+                try:
+                    n = int(value)
+                except (TypeError, ValueError):
+                    return default
+                return max(0, min(255, n))
+            alpha_matting_foreground_threshold = _clamp_byte(
+                params.get("alpha_matting_foreground_threshold", alpha_matting_foreground_threshold),
+                240,
+            )
+            alpha_matting_background_threshold = _clamp_byte(
+                params.get("alpha_matting_background_threshold", alpha_matting_background_threshold),
+                10,
+            )
+            try:
+                erode = int(params.get("alpha_matting_erode_size", alpha_matting_erode_size))
+            except (TypeError, ValueError):
+                erode = 10
+            alpha_matting_erode_size = max(0, min(30, erode))
         
         # Inicializace průběhu a spuštění reportování
         progress.update(0)

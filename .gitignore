@@ -3,5 +3,11 @@ dist/
 .DS_Store
 .env
 .env.*
+.env.build
 models/
 *.onnx
+*.p8
+AuthKey*
+build/AuthKey*
+uploads/
+*.log

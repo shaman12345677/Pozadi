@@ -12,7 +12,13 @@ module.exports = async function notarizing(context) {
   const { electronPlatformName, appOutDir } = context
   if (electronPlatformName !== 'darwin') return
 
-  const keyRel = process.env.APPLE_API_KEY || 'build/AuthKey_248C9LR3S4.p8'
+  // Cesta k .p8 jen z prostředí — žádné hardcodované AuthKey ID v repu.
+  const keyRel = process.env.APPLE_API_KEY
+  if (!keyRel) {
+    console.warn('Přeskakuji notarizaci — chybí APPLE_API_KEY (cesta k .p8).')
+    return
+  }
+
   const appleApiKey = path.isAbsolute(keyRel)
     ? keyRel
     : path.join(__dirname, keyRel)
@@ -20,8 +26,8 @@ module.exports = async function notarizing(context) {
   const appleApiIssuer = process.env.APPLE_API_ISSUER_ID || process.env.APPLE_API_ISSUER
 
   if (!appleApiKeyId || !appleApiIssuer || !fs.existsSync(appleApiKey)) {
-    console.warn('Přeskakuji notarizaci — chybí API klíč.')
-    console.warn('Očekáván soubor:', appleApiKey)
+    console.warn('Přeskakuji notarizaci — chybí APPLE_API_KEY_ID / APPLE_API_ISSUER_ID nebo soubor klíče.')
+    console.warn('Očekáván soubor z APPLE_API_KEY (existence ověřena lokálně, cesta se neloguje).')
     return
   }
 
