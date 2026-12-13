@@ -1,6 +1,6 @@
 {
   "name": "pozadi-app",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Aplikace pro odstranění pozadí z obrázků",
   "main": "main.js",
   "repository": {
@@ -26,7 +26,7 @@
   },
   "build": {
     "appId": "cz.samekt.pozadi",
-    "productName": "Odstranění Pozadí",
+    "productName": "Pozadi",
     "afterSign": "notarize.cjs",
     "directories": {
       "output": "/tmp/Pozadi-dist",
@@ -36,6 +36,10 @@
     "mac": {
       "category": "public.app-category.graphics-design",
       "icon": "build/icon.icns",
+      "executableName": "Pozadi",
+      "extendInfo": {
+        "CFBundleDisplayName": "Odstranění Pozadí"
+      },
       "target": [
         {
           "target": "dmg",
@@ -56,6 +60,7 @@
     },
     "files": [
       "main.js",
+      "user-data.js",
       "updater.js",
       "update-allowlist.js",
       "preload.js",

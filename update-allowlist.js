@@ -101,7 +101,27 @@ const ALLOWED_UPDATE_HOSTS = new Set([
 // Veřejný Team ID / bundle ID — ověření podpisu (ne secret).
 const EXPECTED_TEAM_ID = '5VL45NGMHA';
 const EXPECTED_BUNDLE_ID = 'cz.samekt.pozadi';
-const APP_BUNDLE_NAME = 'Odstranění Pozadí.app';
+/** ASCII bundle (Electron 45 + Hardened Runtime — diakritika v názvu .app padá). */
+const APP_BUNDLE_NAME = 'Pozadi.app';
+
+/** Staré instalace před 1.0.4 (unicode productName). */
+const LEGACY_APP_BUNDLE_NAME = 'Odstranění Pozadí.app';
+
+function legacyInstalledAppPaths(homeDir = process.env.HOME || '') {
+  if (!homeDir) return [];
+  return [
+    `/Applications/${LEGACY_APP_BUNDLE_NAME}`,
+    `${homeDir}/Applications/${LEGACY_APP_BUNDLE_NAME}`,
+  ];
+}
+
+function preferredInstallAppPaths(homeDir = process.env.HOME || '') {
+  if (!homeDir) return [];
+  return [
+    `/Applications/${APP_BUNDLE_NAME}`,
+    `${homeDir}/Applications/${APP_BUNDLE_NAME}`,
+  ];
+}
 
 function assertAllowedUrl(rawUrl, label = 'update') {
   let url;
@@ -233,6 +253,9 @@ module.exports = {
   EXPECTED_TEAM_ID,
   EXPECTED_BUNDLE_ID,
   APP_BUNDLE_NAME,
+  LEGACY_APP_BUNDLE_NAME,
+  legacyInstalledAppPaths,
+  preferredInstallAppPaths,
   assertAllowedUrl,
   assertSafeAssetName,
   parseSHA256Sums,

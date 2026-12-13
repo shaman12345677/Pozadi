@@ -8,6 +8,9 @@
  */
 
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { configureUserDataPath } = require('./user-data');
+configureUserDataPath(app);
+
 const { setupAutoUpdater, scheduleUpdateCheck, addUpdateMenu } = require('./updater');
 const path = require('path');
 const fs = require('fs');

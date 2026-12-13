@@ -28,9 +28,11 @@ const {
   currentArch,
   pickMacAsset,
   APP_BUNDLE_NAME,
+  legacyInstalledAppPaths,
+  preferredInstallAppPaths,
 } = require('./update-allowlist');
 
-const USER_AGENT = 'Pozadi-UpdateCheck/1.0.3';
+const USER_AGENT = 'Pozadi-UpdateCheck/1.0.4';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
 let configured = false;
@@ -589,7 +591,7 @@ function unpackedApp(packagePath, workDir) {
     fs.mkdirSync(dest, { recursive: true });
     safeExtractZip(packagePath, dest);
     const appPath = findApp(dest);
-    if (!appPath) throw new Error('V zipu není Odstranění Pozadí.app.');
+    if (!appPath) throw new Error(`V zipu není ${APP_BUNDLE_NAME}.`);
     assertPathInside(appPath, dest);
     return appPath;
   }
@@ -603,7 +605,7 @@ function unpackedApp(packagePath, workDir) {
     );
     try {
       const appPath = findApp(mount);
-      if (!appPath) throw new Error('V balíčku není Odstranění Pozadí.app.');
+      if (!appPath) throw new Error(`V balíčku není ${APP_BUNDLE_NAME}.`);
       assertPathInside(appPath, mount);
       const copy = path.join(workDir, APP_BUNDLE_NAME);
       execFileSync('ditto', [appPath, copy], { stdio: 'pipe' });
@@ -617,6 +619,24 @@ function unpackedApp(packagePath, workDir) {
     }
   }
   throw new Error('Nepodporovaný typ balíčku.');
+}
+
+function removeLegacyApplicationBundles() {
+  let home = '';
+  try {
+    home = app.getPath('home');
+  } catch {
+    home = process.env.HOME || '';
+  }
+  for (const legacyPath of legacyInstalledAppPaths(home)) {
+    if (!fs.existsSync(legacyPath)) continue;
+    try {
+      rmrf(legacyPath);
+      console.log('[updater] Odstraněna stará instalace:', legacyPath);
+    } catch (err) {
+      console.warn('[updater] Nepodařilo se odstranit starou app:', legacyPath, err);
+    }
+  }
 }
 
 async function installOffer(offer) {
@@ -641,12 +661,37 @@ async function installOffer(offer) {
     const source = unpackedApp(packagePath, work);
     verifyCodeSignature(source);
 
-    const downloads = app.getPath('downloads');
-    const dest = path.join(downloads, `Odstranění Pozadí-${offer.version}.app`);
-    rmrf(dest);
-    execFileSync('ditto', [source, dest], { stdio: 'pipe' });
-    verifyCodeSignature(dest);
-    return dest;
+    removeLegacyApplicationBundles();
+
+    let home = '';
+    try {
+      home = app.getPath('home');
+    } catch {
+      home = process.env.HOME || '';
+    }
+
+    let delivered = null;
+    for (const target of preferredInstallAppPaths(home)) {
+      try {
+        rmrf(target);
+        execFileSync('ditto', [source, target], { stdio: 'pipe' });
+        verifyCodeSignature(target);
+        delivered = target;
+        break;
+      } catch (err) {
+        console.warn('[updater] Nepodařilo se nainstalovat do', target, err.message || err);
+      }
+    }
+
+    if (!delivered) {
+      const downloads = app.getPath('downloads');
+      delivered = path.join(downloads, `Pozadi-${offer.version}.app`);
+      rmrf(delivered);
+      execFileSync('ditto', [source, delivered], { stdio: 'pipe' });
+      verifyCodeSignature(delivered);
+    }
+
+    return delivered;
   } finally {
     rmrf(work);
   }
@@ -710,7 +755,8 @@ async function runCheck({ interactive }) {
       type: 'info',
       title: 'Dostupná aktualizace',
       message: `Je dostupná verze ${offer.version} (${offer.name}).`,
-      detail: 'Stáhnu balíček, ověřím SHA-256 + podpis/Gatekeeper a uložím .app do Downloads.',
+      detail:
+        'Stáhnu balíček, ověřím SHA-256 + podpis/Gatekeeper, odstraním starou „Odstranění Pozadí.app“ a nahradím ji Pozadi.app (Applications nebo Downloads).',
       buttons: ['Stáhnout', 'Později'],
       defaultId: 0,
       cancelId: 1,
@@ -724,7 +770,9 @@ async function runCheck({ interactive }) {
         type: 'info',
         title: 'Aktualizace připravena',
         message: `Verze ${offer.version} ověřena (SHA-256 + codesign/Gatekeeper).`,
-        detail: `Přetáhněte ${path.basename(delivered)} do Applications.`,
+        detail: delivered.startsWith('/Applications')
+          ? `Aplikace byla nainstalována do ${delivered}. Stará verze s diakritikou v názvu byla odstraněna.`
+          : `Přetáhněte ${path.basename(delivered)} do Applications (nahradí starou aplikaci).`,
         buttons: ['OK'],
       });
     } catch (err) {

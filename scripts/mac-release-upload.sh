@@ -6,7 +6,7 @@
 # Použití:
 #   cd /path/to/Pozadi
 #   git checkout cursor/security-hardening-pozadi-b7e4 && git pull
-#   ./scripts/mac-release-upload.sh 1.0.3
+#   ./scripts/mac-release-upload.sh 1.0.4
 #
 # Volitelné env:
 #   SKIP_NOTARIZE=1          — jen codesign; asset BEZ „-notarized“

@@ -19,6 +19,10 @@ const {
   EXPECTED_TEAM_ID,
   EXPECTED_BUNDLE_ID,
   UPDATE_REPO_FULL,
+  APP_BUNDLE_NAME,
+  LEGACY_APP_BUNDLE_NAME,
+  legacyInstalledAppPaths,
+  preferredInstallAppPaths,
 } = require('../update-allowlist');
 
 // isAllowedUpdateUrl není v allowlist — emulace přes assertAllowedUrl
@@ -153,6 +157,22 @@ function testCspPresent() {
   console.log('OK CSP / no file:// preview');
 }
 
+function testAsciiBundleNaming() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  assert.strictEqual(pkg.version, '1.0.4');
+  assert.strictEqual(pkg.build.productName, 'Pozadi');
+  assert.strictEqual(pkg.build.mac.executableName, 'Pozadi');
+  assert.strictEqual(pkg.build.mac.extendInfo.CFBundleDisplayName, 'Odstranění Pozadí');
+  assert.strictEqual(APP_BUNDLE_NAME, 'Pozadi.app');
+  assert.strictEqual(LEGACY_APP_BUNDLE_NAME, 'Odstranění Pozadí.app');
+  assert.ok(legacyInstalledAppPaths('/Users/test').some((p) => p.includes(LEGACY_APP_BUNDLE_NAME)));
+  assert.ok(preferredInstallAppPaths('/Users/test').some((p) => p.endsWith(APP_BUNDLE_NAME)));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'user-data.js')));
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.ok(main.includes('configureUserDataPath'));
+  console.log('OK ASCII bundle / userData / updater paths');
+}
+
 function testNoElectronUpdater() {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   assert.ok(!pkg.dependencies || !pkg.dependencies['electron-updater']);
@@ -183,6 +203,7 @@ async function main() {
   testNoHardcodedAuthKeyId();
   testFlaskHardening();
   testCspPresent();
+  testAsciiBundleNaming();
   testNoElectronUpdater();
   testZipSymlinkPolicyPresent();
   console.log('Všechny security smoke testy prošly.');
