@@ -15,9 +15,6 @@
     "test:security": "node scripts/security-smoke.js",
     "dist:mac": "electron-builder --mac --arm64 -p never"
   },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
-  },
   "devDependencies": {
     "@electron/notarize": "^3.1.2",
     "dotenv": "^16.4.7",
@@ -35,19 +32,21 @@
       "output": "/tmp/Pozadi-dist",
       "buildResources": "build"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "shaman12345677",
-        "repo": "Pozadi",
-        "releaseType": "release"
-      }
-    ],
+    "publish": null,
     "mac": {
       "category": "public.app-category.graphics-design",
       "icon": "build/icon.icns",
-      "target": ["dmg", "zip"],
-      "artifactName": "Pozadi-${version}-mac.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64"]
+        }
+      ],
+      "artifactName": "Pozadi-${version}-macos-${arch}.${ext}",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
@@ -58,6 +57,7 @@
     "files": [
       "main.js",
       "updater.js",
+      "update-allowlist.js",
       "preload.js",
       "index.html",
       "package.json"
