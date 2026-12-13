@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Odstranění pozadí</title>
     <!--
     Copyright (c) 2025 Tomáš Samek
@@ -389,7 +390,7 @@
         const settingsContent = document.getElementById('settings-content');
         
         // Stav aplikace
-        let currentFile = null;
+        let currentToken = null;
         let processedData = null;
         
         // Event listeners pro nastavení
@@ -431,7 +432,7 @@
         loadButton.addEventListener('click', loadImage);
         
         processButton.addEventListener('click', async () => {
-            if (!currentFile) {
+            if (!currentToken) {
                 updateStatus('Nejprve vyberte obrázek k zpracování.', 'error');
                 return;
             }
@@ -475,8 +476,8 @@
                     return;
                 }
                 
-                currentFile = result.filePath;
-                displayOriginalImage(currentFile);
+                currentToken = result.token;
+                displayOriginalImage(result.previewDataUrl);
                 
             } catch (error) {
                 updateStatus('Chyba při načítání obrázku: ' + error.message, 'error');
@@ -484,11 +485,10 @@
             }
         }
         
-        // Zobrazení původního obrázku
-        function displayOriginalImage(filePath) {
+        // Zobrazení původního obrázku (pouze data: URL z main procesu — žádné file://)
+        function displayOriginalImage(previewDataUrl) {
             showLoading(loadingOriginal, true);
             
-            // Vytvoření URL pro zobrazení lokálního obrázku
             originalImage.onload = () => {
                 originalDropArea.style.display = 'none';
                 originalImage.style.display = 'block';
@@ -502,13 +502,12 @@
                 showLoading(loadingOriginal, false);
             };
             
-            // Nastavení zdroje obrázku s časovým razítkem pro vyhnutí se cache
-            originalImage.src = `file://${filePath}?t=${Date.now()}`;
+            originalImage.src = previewDataUrl;
         }
         
         // Zpracování obrázku - odstranění pozadí
         async function processImage() {
-            if (!currentFile) return;
+            if (!currentToken) return;
             
             try {
                 showLoading(loadingProcessed, true);
@@ -531,9 +530,7 @@
                     params.alpha_matting_erode_size = parseInt(erodeSize.value) || 10;
                 }
                 
-                console.log("Odesílám soubor:", currentFile, "s parametry:", params);
-                
-                const result = await window.electronAPI.processImage(currentFile, params);
+                const result = await window.electronAPI.processImage(currentToken, params);
                 
                 if (!result.success) {
                     throw new Error(result.error || 'Neznámá chyba při zpracování obrázku.');
@@ -602,23 +599,34 @@
             }
         }
         
-        // Pomocná funkce pro zpracování souboru z Drag & Drop
-        function handleImageFile(file) {
+        // Drag & Drop — registrace cesty v main procesu (token + data: náhled)
+        async function handleImageFile(file) {
             if (!file.type.startsWith('image/')) {
                 updateStatus('Prosím vyberte platný obrázek (JPG, PNG).', 'error');
                 return;
             }
-            
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                // Převedení na cestu k souboru místo dat URL
-                currentFile = file.path;
-                displayOriginalImage(currentFile);
-            };
-            reader.onerror = function() {
-                updateStatus('Chyba při čtení souboru.', 'error');
-            };
-            reader.readAsDataURL(file);
+            if (!file.path) {
+                updateStatus('Nepodařilo se zjistit cestu k souboru.', 'error');
+                return;
+            }
+            try {
+                showLoading(loadingOriginal, true);
+                const result = await window.electronAPI.registerDroppedFile(file.path);
+                if (!result.success) {
+                    updateStatus('Chyba: ' + (result.error || 'registrace souboru'), 'error');
+                    showLoading(loadingOriginal, false);
+                    return;
+                }
+                currentToken = result.token;
+                processedData = null;
+                processedImage.style.display = 'none';
+                processedMessage.style.display = 'block';
+                saveButton.disabled = true;
+                displayOriginalImage(result.previewDataUrl);
+            } catch (error) {
+                updateStatus('Chyba při načítání obrázku: ' + error.message, 'error');
+                showLoading(loadingOriginal, false);
+            }
         }
         
         // Zobrazení a aktualizace ukazatele průběhu

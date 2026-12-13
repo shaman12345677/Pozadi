@@ -9,26 +9,25 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Vystavení API pro renderer proces
 contextBridge.exposeInMainWorld('electronAPI', {
-  // Otevření dialogu pro výběr souboru
   openFileDialog: () => ipcRenderer.invoke('open-file-dialog'),
-  
-  // Zpracování obrázku
-  processImage: (filePath, params) => ipcRenderer.invoke('process-image', filePath, params),
-  
-  // Uložení obrázku
+
+  registerDroppedFile: (filePath) => ipcRenderer.invoke('register-dropped-file', filePath),
+
+  processImage: (tokenOrPath, params) =>
+    ipcRenderer.invoke('process-image', tokenOrPath, params),
+
   saveFileDialog: (imageData) => ipcRenderer.invoke('save-file-dialog', imageData),
-  
-  // Události pro aktualizaci stavu
+
   onUpdateStatus: (callback) => {
-    ipcRenderer.on('update-status', (_, status) => callback(status));
-    return () => ipcRenderer.removeListener('update-status', callback);
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('update-status', listener);
+    return () => ipcRenderer.removeListener('update-status', listener);
   },
-  
-  // Události pro aktualizaci průběhu
+
   onUpdateProgress: (callback) => {
-    ipcRenderer.on('update-progress', (_, progress) => callback(progress));
-    return () => ipcRenderer.removeListener('update-progress', callback);
-  }
-}); 
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('update-progress', listener);
+    return () => ipcRenderer.removeListener('update-progress', listener);
+  },
+});

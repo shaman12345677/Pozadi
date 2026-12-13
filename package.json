@@ -1,6 +1,6 @@
 {
   "name": "pozadi-app",
-  "version": "1.0.1",
+  "version": "1.0.4",
   "description": "Aplikace pro odstranění pozadí z obrázků",
   "main": "main.js",
   "repository": {
@@ -11,38 +11,46 @@
   "license": "Proprietary",
   "copyright": "Copyright (c) 2025 Tomáš Samek. Všechna práva vyhrazena.",
   "scripts": {
+    "start": "electron .",
+    "test:security": "node scripts/security-smoke.js",
     "dist:mac": "electron-builder --mac --arm64 -p never"
   },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
-  },
   "devDependencies": {
-    "@electron/notarize": "^2.5.0",
+    "@electron/notarize": "^3.1.2",
     "dotenv": "^16.4.7",
-    "electron": "26.6.10",
-    "electron-builder": "^24.13.3"
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   },
   "build": {
     "appId": "cz.samekt.pozadi",
-    "productName": "Odstranění Pozadí",
+    "productName": "Pozadi",
     "afterSign": "notarize.cjs",
     "directories": {
       "output": "/tmp/Pozadi-dist",
       "buildResources": "build"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "shaman12345677",
-        "repo": "Pozadi",
-        "releaseType": "release"
-      }
-    ],
+    "publish": null,
     "mac": {
       "category": "public.app-category.graphics-design",
       "icon": "build/icon.icns",
-      "target": ["dmg", "zip"],
-      "artifactName": "Pozadi-${version}-mac.${ext}",
+      "executableName": "Pozadi",
+      "extendInfo": {
+        "CFBundleDisplayName": "Odstranění Pozadí"
+      },
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64"]
+        }
+      ],
+      "artifactName": "Pozadi-${version}-macos-${arch}.${ext}",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
@@ -52,9 +60,10 @@
     },
     "files": [
       "main.js",
+      "user-data.js",
       "updater.js",
+      "update-allowlist.js",
       "preload.js",
-      "renderer.js",
       "index.html",
       "package.json"
     ],

@@ -1,138 +1,204 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const { exec } = require('child_process');
+const { URL } = require('url');
+const { execFile } = require('child_process');
+const crypto = require('crypto');
 
-// URL k modelům
+// URL k modelům (pouze GitHub Releases allowlist)
 const modelUrls = {
-    'u2net': 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx',
+  u2net: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx',
 };
 
-// Adresář pro modely
+const ALLOWED_DOWNLOAD_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+]);
+
+const MAX_REDIRECTS = 5;
+const MAX_DOWNLOAD_BYTES = 250 * 1024 * 1024; // 250 MB
+
 const modelsDir = path.join(__dirname, 'models');
 if (!fs.existsSync(modelsDir)) {
-    fs.mkdirSync(modelsDir, { recursive: true });
+  fs.mkdirSync(modelsDir, { recursive: true });
 }
 
-// Funkce pro stažení souboru
-function downloadFile(url, dest) {
-    return new Promise((resolve, reject) => {
-        const file = fs.createWriteStream(dest);
-        console.log(`Stahuji model z: ${url}`);
+function assertAllowedUrl(rawUrl) {
+  const u = new URL(rawUrl);
+  if (u.protocol !== 'https:') {
+    throw new Error(`Nepovolený protokol: ${u.protocol}`);
+  }
+  if (!ALLOWED_DOWNLOAD_HOSTS.has(u.hostname)) {
+    throw new Error(`Nepovolený hostitel stahování: ${u.hostname}`);
+  }
+  return u;
+}
 
-        https.get(url, (response) => {
-            if (response.statusCode !== 200) {
-                reject(new Error(`Chyba při stahování: ${response.statusCode}`));
-                return;
-            }
+/**
+ * Bezpečné stažení přes HTTPS s allowlist hostitelů, limitem velikosti a volitelným SHA-256.
+ * Redirecty se followují jen na allowlist hostitele.
+ */
+function downloadFile(url, dest, { expectedSha256 = null } = {}) {
+  return new Promise((resolve, reject) => {
+    let redirects = 0;
 
-            response.pipe(file);
-            let downloaded = 0;
-            const total = parseInt(response.headers['content-length'] || 0);
+    const requestOnce = (currentUrl) => {
+      let parsed;
+      try {
+        parsed = assertAllowedUrl(currentUrl);
+      } catch (err) {
+        reject(err);
+        return;
+      }
 
-            response.on('data', (chunk) => {
-                downloaded += chunk.length;
-                if (total > 0) {
-                    const percent = (downloaded / total * 100).toFixed(2);
-                    process.stdout.write(`Staženo: ${percent}% (${(downloaded / 1024 / 1024).toFixed(2)} MB)\r`);
-                }
-            });
+      console.log(`Stahuji model z: ${parsed.origin}${parsed.pathname}`);
+      const file = fs.createWriteStream(dest);
+      const hash = crypto.createHash('sha256');
+      let downloaded = 0;
 
-            file.on('finish', () => {
-                file.close();
-                console.log(`\nModel byl úspěšně stažen do: ${dest}`);
-                resolve();
-            });
-        }).on('error', (err) => {
-            fs.unlink(dest, () => {}); // Smazat neúplný soubor
-            reject(err);
+      const cleanup = () => {
+        try {
+          file.close();
+        } catch {
+          /* ignore */
+        }
+        fs.unlink(dest, () => {});
+      };
+
+      const req = https.get(parsed, (response) => {
+        const status = response.statusCode || 0;
+        if ([301, 302, 303, 307, 308].includes(status)) {
+          response.resume();
+          file.close();
+          fs.unlink(dest, () => {});
+          const loc = response.headers.location;
+          if (!loc || redirects >= MAX_REDIRECTS) {
+            reject(new Error('Příliš mnoho nebo chybějící redirect'));
+            return;
+          }
+          redirects += 1;
+          const next = new URL(loc, parsed).toString();
+          requestOnce(next);
+          return;
+        }
+
+        if (status !== 200) {
+          cleanup();
+          reject(new Error(`Chyba při stahování: ${status}`));
+          return;
+        }
+
+        response.on('data', (chunk) => {
+          downloaded += chunk.length;
+          if (downloaded > MAX_DOWNLOAD_BYTES) {
+            response.destroy();
+            cleanup();
+            reject(new Error('Stažený soubor překročil maximální velikost'));
+            return;
+          }
+          hash.update(chunk);
+          const total = parseInt(response.headers['content-length'] || '0', 10);
+          if (total > 0) {
+            const percent = ((downloaded / total) * 100).toFixed(2);
+            process.stdout.write(
+              `Staženo: ${percent}% (${(downloaded / 1024 / 1024).toFixed(2)} MB)\r`,
+            );
+          }
         });
-    });
+
+        response.pipe(file);
+
+        file.on('finish', () => {
+          file.close(() => {
+            const digest = hash.digest('hex');
+            if (expectedSha256 && digest.toLowerCase() !== expectedSha256.toLowerCase()) {
+              fs.unlink(dest, () => {});
+              reject(new Error('SHA-256 modelu neodpovídá očekávané hodnotě'));
+              return;
+            }
+            console.log(`\nModel byl úspěšně stažen do: ${dest}`);
+            if (expectedSha256) console.log(`SHA-256 OK: ${digest}`);
+            resolve({ sha256: digest });
+          });
+        });
+      });
+
+      req.on('error', (err) => {
+        cleanup();
+        reject(err);
+      });
+    };
+
+    requestOnce(url);
+  });
 }
 
-// Zjistíme, zda model již existuje v domovském adresáři uživatele
 function checkModelInUserHome(modelName) {
-    const homeDir = process.env.HOME || process.env.USERPROFILE;
-    const modelPath = path.join(homeDir, '.u2net', `${modelName}.onnx`);
-    
-    return fs.existsSync(modelPath) ? modelPath : null;
+  const homeDir = process.env.HOME || process.env.USERPROFILE;
+  const modelPath = path.join(homeDir, '.u2net', `${modelName}.onnx`);
+  return fs.existsSync(modelPath) ? modelPath : null;
 }
 
-// Funkce pro kontrolu instalace Pythonu
-function checkPython() {
-    return new Promise((resolve, reject) => {
-        exec('python3 --version', (error, stdout, stderr) => {
-            if (error) {
-                console.error('Python není nainstalován nebo není dostupný v příkazové řádce.');
-                console.error('Pro správné fungování aplikace je potřeba Python 3.7 nebo novější.');
-                console.error('Nainstalujte Python z https://www.python.org/downloads/');
-                reject(error);
-                return;
-            }
-            
-            const version = stdout.trim();
-            console.log(`Nalezen ${version}`);
-            resolve(version);
-        });
+function runExecFile(cmd, args) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error) {
+        error.stderr = stderr;
+        reject(error);
+        return;
+      }
+      resolve({ stdout, stderr });
     });
+  });
 }
 
-// Funkce pro kontrolu instalace potřebných Python balíčků
-function checkPackages() {
-    return new Promise((resolve, reject) => {
-        exec('pip3 list', (error, stdout, stderr) => {
-            if (error) {
-                console.error('Nepodařilo se zkontrolovat nainstalované Python balíčky.');
-                reject(error);
-                return;
-            }
-            
-            const packages = stdout.toLowerCase();
-            const hasRembg = packages.includes('rembg');
-            const hasPillow = packages.includes('pillow');
-            
-            if (!hasRembg || !hasPillow) {
-                console.log('Instalují se potřebné Python balíčky...');
-                
-                exec('pip3 install rembg Pillow', (error, stdout, stderr) => {
-                    if (error) {
-                        console.error('Nepodařilo se nainstalovat potřebné Python balíčky.');
-                        console.error('Nainstalujte je ručně pomocí příkazu:');
-                        console.error('pip3 install rembg Pillow');
-                        reject(error);
-                        return;
-                    }
-                    
-                    console.log('Python balíčky byly úspěšně nainstalovány.');
-                    resolve();
-                });
-            } else {
-                console.log('Potřebné Python balíčky jsou již nainstalovány.');
-                resolve();
-            }
-        });
-    });
+async function checkPython() {
+  try {
+    const { stdout } = await runExecFile('python3', ['--version']);
+    console.log(`Nalezen ${stdout.trim()}`);
+    return stdout.trim();
+  } catch (error) {
+    console.error('Python není nainstalován nebo není dostupný v příkazové řádce.');
+    console.error('Pro správné fungování aplikace je potřeba Python 3.7 nebo novější.');
+    console.error('Nainstalujte Python z https://www.python.org/downloads/');
+    throw error;
+  }
 }
 
-// Hlavní funkce instalace
+async function checkPackages() {
+  const requirements = path.join(__dirname, 'requirements.txt');
+  if (!fs.existsSync(requirements)) {
+    throw new Error('Chybí requirements.txt');
+  }
+  console.log('Instalují se Python balíčky z requirements.txt (přesné verze)...');
+  try {
+    await runExecFile('pip3', ['install', '--disable-pip-version-check', '-r', requirements]);
+    console.log('Python balíčky byly úspěšně nainstalovány / ověřeny.');
+  } catch (error) {
+    console.error('Nepodařilo se nainstalovat potřebné Python balíčky.');
+    console.error('Nainstalujte je ručně: pip3 install -r requirements.txt');
+    throw error;
+  }
+}
+
 async function install() {
-    try {
-        console.log('Kontrola prostředí pro aplikaci Odstranění pozadí...');
-        
-        // Kontrola Pythonu
-        await checkPython();
-        
-        // Kontrola balíčků
-        await checkPackages();
-        
-        console.log('Kontrola prostředí byla dokončena. Aplikace je připravena k použití.');
-        console.log('Pro spuštění aplikace použijte příkaz:');
-        console.log('npm start');
-    } catch (error) {
-        console.error('Chyba při kontrole prostředí:', error);
-        process.exit(1);
-    }
+  try {
+    console.log('Kontrola prostředí pro aplikaci Odstranění pozadí...');
+    await checkPython();
+    await checkPackages();
+    console.log('Kontrola prostředí byla dokončena. Aplikace je připravena k použití.');
+    console.log('Pro spuštění aplikace použijte příkaz:');
+    console.log('npm start');
+  } catch (error) {
+    console.error('Chyba při kontrole prostředí:', error);
+    process.exit(1);
+  }
 }
 
-// Spustit instalaci
-install(); 
+if (require.main === module) {
+  install();
+}
+
+module.exports = { downloadFile, assertAllowedUrl, modelUrls, checkModelInUserHome };
