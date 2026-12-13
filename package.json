@@ -1,6 +1,6 @@
 {
   "name": "pozadi-app",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Aplikace pro odstranění pozadí z obrázků",
   "main": "main.js",
   "repository": {

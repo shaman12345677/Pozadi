@@ -125,8 +125,10 @@ function testEntitlementsTightened() {
     path.join(__dirname, '..', 'build', 'entitlements.mac.plist'),
     'utf8',
   );
+  // DYLD env ne — library validation disable ano (Electron helpers / Hardened Runtime).
   assert.ok(!plist.includes('allow-dyld-environment-variables'));
-  assert.ok(!plist.includes('disable-library-validation'));
+  assert.ok(plist.includes('disable-library-validation'));
+  assert.ok(plist.includes('allow-jit'));
   console.log('OK entitlements');
 }
 

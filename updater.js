@@ -30,7 +30,7 @@ const {
   APP_BUNDLE_NAME,
 } = require('./update-allowlist');
 
-const USER_AGENT = 'Pozadi-UpdateCheck/1.0.2';
+const USER_AGENT = 'Pozadi-UpdateCheck/1.0.3';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
 let configured = false;
