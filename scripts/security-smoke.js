@@ -159,7 +159,7 @@ function testCspPresent() {
 
 function testAsciiBundleNaming() {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  assert.strictEqual(pkg.version, '1.0.4');
+  assert.ok(/^\d+\.\d+\.\d+$/.test(pkg.version), `unexpected version ${pkg.version}`);
   assert.strictEqual(pkg.build.productName, 'Pozadi');
   assert.strictEqual(pkg.build.mac.executableName, 'Pozadi');
   assert.strictEqual(pkg.build.mac.extendInfo.CFBundleDisplayName, 'Odstranění Pozadí');

@@ -32,7 +32,7 @@ const {
   preferredInstallAppPaths,
 } = require('./update-allowlist');
 
-const USER_AGENT = 'Pozadi-UpdateCheck/1.0.4';
+const USER_AGENT = 'Pozadi-UpdateCheck/1.0.5';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
 let configured = false;
